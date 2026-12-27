@@ -107,3 +107,34 @@ def test_local_release(spark, tmp_path):
     assert export(spark, root, rows, [replace(A, erased=True)], KEY, 2)["pairs"] == 0
     assert spark.read.parquet(published.as_uri()).count() == 0
     assert published.stat().st_mode & 0o777 == 0o600
+
+
+def test_randomized_reference(spark):
+    """Independent Python oracle over mixed device histories and timestamp collisions."""
+    import random
+    from collections import Counter
+    rng = random.Random(2026)
+    people, rows, expected = [], [], []
+    counts = Counter()
+    for uid in range(120):
+        p = Subject(str(uid), f"d{uid}", f"a{uid}", rng.randrange(6), rng.randrange(10, 20),
+                    erased=uid % 13 == 0)
+        people.append(p)
+        for t in range(20):
+            step, acc = pair(p, t, float(uid % 100))
+            batch = rng.choice([[step, acc], [step], [acc], [step, acc, acc], [step, acc]])
+            rows.extend(batch)
+            if p.erased:
+                reason = "erased"
+            elif not p.grant <= t < p.revoke:
+                reason = "denied"
+            elif len(batch) == 3:
+                reason = "conflict"
+            elif len(batch) == 1:
+                reason = "unpaired"
+            else:
+                reason = "paired"
+                expected.append((token(KEY, str(uid)), t, step[3], acc[3], 0., -1.))
+            counts[reason] += len(batch)
+    rng.shuffle(rows)
+    assert process(spark, rows, people) == (counts, sorted(expected))

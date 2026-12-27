@@ -11,3 +11,4 @@ spark-warehouse/
 metastore_db/
 .env
 *.key
+/scale.json

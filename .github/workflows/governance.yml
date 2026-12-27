@@ -25,10 +25,11 @@ jobs:
       - run: |
           bash scripts/iceberg.sh
           pip install -r governance/requirements.txt
-          coverage run --source=governance -m pytest -q tests
-          coverage report -m --include='governance/policy.py,governance/engine.py,governance/audit.py' --fail-under=95
-      - run: python -m governance.scale --users 100000 | tee scale.json
-        shell: bash
+          python -m venv /tmp/gx
+          export GX_PYTHON=/tmp/gx/bin/python
+          "$GX_PYTHON" -m pip install great_expectations==1.5.11 coverage==7.13.3
+          bash scripts/check.sh
+          python -m scripts.summary >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: scale
