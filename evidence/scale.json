@@ -1,0 +1,1 @@
+{"decisions": {"denied": 1800000, "erased": 1000000, "paired": 7200000}, "distinct_verified_pairs": 3600000, "end_to_end_seconds": 65.6814, "events": 10000000, "events_per_second": 185147, "publish_seconds": 54.0112, "spark": "3.5.4", "users": 100000}

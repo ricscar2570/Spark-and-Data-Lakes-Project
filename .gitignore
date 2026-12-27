@@ -1,0 +1,14 @@
+.local/
+.venv*/
+*.log
+__pycache__/
+.coverage*
+.pytest_cache/
+.hypothesis/
+.terraform/
+*.tfstate*
+spark-warehouse/
+metastore_db/
+.env
+*.key
+/scale.json

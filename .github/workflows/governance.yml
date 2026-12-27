@@ -1,0 +1,89 @@
+name: STEDI governance
+on: [push, pull_request]
+permissions:
+  contents: read
+env:
+  AWS_EC2_METADATA_DISABLED: "true"
+  GX_ANALYTICS_ENABLED: "false"
+  SPARK_LOCAL_IP: 127.0.0.1
+  ICEBERG_JAR: /tmp/iceberg.jar
+jobs:
+  spark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          bash scripts/iceberg.sh
+          pip install -r governance/requirements.txt
+          python -m venv /tmp/gx
+          export GX_PYTHON=/tmp/gx/bin/python
+          "$GX_PYTHON" -m pip install great_expectations==1.5.11 coverage==7.13.3
+          bash scripts/check.sh
+          python -m scripts.summary >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scale
+          path: scale.json
+  airflow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: ${{ github.workspace }}/orchestration
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          bash scripts/iceberg.sh
+          python -m venv /tmp/engine
+          python -m venv /tmp/gx
+          export SPARK_PYTHON=/tmp/engine/bin/python GX_PYTHON=/tmp/gx/bin/python
+          "$SPARK_PYTHON" -m pip install -r governance/requirements.txt
+          "$GX_PYTHON" -m pip install great_expectations==1.5.11
+          pip install apache-airflow==2.11.0 --constraint https://raw.githubusercontent.com/apache/airflow/constraints-2.11.0/constraints-3.12.txt
+          airflow db migrate
+          python -m orchestration.check
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+      - run: |
+          terraform fmt -check
+          terraform init -backend=false -lockfile=readonly
+          terraform validate
+          terraform test
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker compose run --build --rm verify

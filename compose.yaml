@@ -1,0 +1,5 @@
+services:
+  verify:
+    build: .
+    network_mode: none
+    command: ["--users", "100"]

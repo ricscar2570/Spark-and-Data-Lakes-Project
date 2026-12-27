@@ -1,0 +1,4 @@
+pyspark==3.5.4
+coverage==7.13.3
+pytest==9.0.2
+hypothesis==6.130.4

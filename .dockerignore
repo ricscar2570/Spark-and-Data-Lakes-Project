@@ -1,0 +1,8 @@
+**
+!Dockerfile
+!scripts/
+!scripts/iceberg.sh
+!governance/
+!governance/*.py
+!governance/requirements.txt
+**/__pycache__/
